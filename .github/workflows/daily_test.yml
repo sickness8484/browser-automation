@@ -2,15 +2,9 @@ name: Daily Test
 
 on:
   workflow_dispatch:
-    inputs:
-      scheduler_source:
-        description: 'Type manual for a manual run; scheduler fills this automatically'
-        type: string
-        required: true
 
 jobs:
   run-script:
-    if: ${{ inputs.scheduler_source == 'scheduler-v2' || inputs.scheduler_source == 'manual' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
