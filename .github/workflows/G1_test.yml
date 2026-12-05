@@ -2,12 +2,18 @@ name: "Task G1"
 
 on:
   workflow_dispatch:
+    inputs:
+      scheduler_source:
+        description: 'Type manual for a manual run; scheduler fills this automatically'
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 jobs:
   run:
+    if: ${{ inputs.scheduler_source == 'scheduler-v2' || inputs.scheduler_source == 'manual' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
 

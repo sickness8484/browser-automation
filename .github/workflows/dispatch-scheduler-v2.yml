@@ -1,0 +1,93 @@
+name: Dispatch Scheduler v2
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dispatch-scheduler-v2.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '2,7,32,37 * * * *'
+    - cron: '12,17 18 * * *'
+    - cron: '9,14 0 * * *'
+    - cron: '51,56 0,2 * * *'
+    - cron: '12,17 8 * * *'
+    - cron: '51,56 11,12 * * *'
+    - cron: '12,17 14 * * *'
+permissions:
+  actions: write
+  contents: read
+  id-token: write
+concurrency:
+  group: dispatch-v2-${{ github.event_name == 'schedule' && github.event.schedule || github.run_id }}
+  cancel-in-progress: false
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Schedule and dispatch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          CRON_EXPR: ${{ github.event.schedule }}
+        shell: bash
+        run: |
+          node <<'NODE'
+          const map={"2,7,32,37 * * * *":"raid","12,17 18 * * *":"greeting","9,14 0 * * *":"daily","51,56 0,2 * * *":"sub","12,17 8 * * *":"normal","51,56 11,12 * * *":"night","12,17 14 * * *":"enhance"};
+          const api="https://cawhnfpnuqwqmjiiwhdt.supabase.co/functions/v1/dispatch-scheduler-v2";
+          const audience="supabase:dispatch-scheduler-v2:1120535950";
+          const sleep=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
+          let jwt="",obtained=0;
+          async function getJwt(force=false){
+           if(!force&&jwt&&Date.now()-obtained<150000)return jwt;
+           const u=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+           u.searchParams.set("audience",audience);
+           const r=await fetch(u,{headers:{Authorization:"Bearer "+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN},signal:AbortSignal.timeout(10000),redirect:"error"});
+           if(!r.ok)throw Error("OIDC HTTP "+r.status);
+           jwt=(await r.json()).value;
+           if(typeof jwt!=="string"||!jwt)throw Error("OIDC empty");
+           obtained=Date.now();return jwt;
+          }
+          async function rpc(data){
+           const token=await getJwt();
+           const r=await fetch(api,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(data),signal:AbortSignal.timeout(15000),redirect:"error"});
+           if(!r.ok)throw Error("Scheduler HTTP "+r.status);
+           return r.json();
+          }
+          async function main(){
+           if(process.env.EVENT_NAME!=="schedule"){
+             const h=await rpc({action:"health"});
+             if(!h.ok||h.targets!==14)throw Error("Health check failed");
+             console.log("OIDC + database verified; targets="+h.targets+" enabled="+h.enabled);
+             return;
+           }
+           const group=map[process.env.CRON_EXPR];if(!group)throw Error("Unknown schedule");
+           const plan=await rpc({action:"plan",group});
+           if(!plan.enabled||!plan.slot){console.log("No eligible slot");return;}
+           const target=Date.parse(plan.slot);
+           if(!Number.isFinite(target)||target-Date.now()>600000)throw Error("Bad target");
+           await sleep(target-Date.now()-2000);
+           await getJwt(true);
+           await sleep(target-Date.now()+200);
+           let failures=0,accepted=0,skipped=0;
+           for(const workflow of plan.workflows){
+             const claim=await rpc({action:"claim",group,slot:plan.slot,workflow});
+             if(!claim.claimed){skipped++;continue;}
+             let state="unknown",http=null,run_id=null;const sent=new Date().toISOString();
+             try{
+               const r=await fetch("https://api.github.com/repos/"+process.env.GITHUB_REPOSITORY+"/actions/workflows/"+encodeURIComponent(workflow)+"/dispatches",{
+                 method:"POST",headers:{Authorization:"Bearer "+process.env.GH_TOKEN,Accept:"application/vnd.github+json","Content-Type":"application/json","X-GitHub-Api-Version":"2026-03-10","User-Agent":"dispatch-scheduler-v2"},
+                 body:JSON.stringify({ref:"main",inputs:{scheduler_source:"scheduler-v2"}}),signal:AbortSignal.timeout(10000),redirect:"error"
+               });
+               http=r.status;
+               if(http===200||http===204){state="accepted";if(http===200){try{const data=await r.json();if(Number.isSafeInteger(data.workflow_run_id))run_id=data.workflow_run_id;}catch{}}}
+               else if(http>=400&&http<500){state="rejected";}
+             }catch{}
+             try{const result=await rpc({action:"finish",group,slot:plan.slot,workflow,state,http,run_id,sent});if(!result.updated)throw Error("Not recorded");}
+             catch{console.error("Result not recorded for "+workflow+"; never resend");failures++;continue;}
+             if(state==="accepted")accepted++;else{failures++;console.error(workflow+" "+state+" HTTP "+(http??"unknown"));}
+           }
+           console.log(group+" "+plan.slot+" accepted="+accepted+" skipped="+skipped+" failures="+failures);
+           if(failures)process.exitCode=1;
+          }
+          main().catch(e=>{console.error("Scheduler failed: "+String(e.message).slice(0,160));process.exitCode=1;});
+          NODE
