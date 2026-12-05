@@ -1,17 +1,17 @@
 name: Dispatch Scheduler v2
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/dispatch-scheduler-v2.yml']
   workflow_dispatch:
-  schedule:
-    - cron: '2,7,32,37 * * * *'
-    - cron: '12,17 18 * * *'
-    - cron: '9,14 0 * * *'
-    - cron: '51,56 0,2 * * *'
-    - cron: '12,17 8 * * *'
-    - cron: '51,56 11,12 * * *'
-    - cron: '12,17 14 * * *'
+#   push:
+#     branches: [main]
+#     paths: ['.github/workflows/dispatch-scheduler-v2.yml']
+#   schedule:
+#     - cron: '2,7,32,37 * * * *'
+#     - cron: '12,17 18 * * *'
+#     - cron: '9,14 0 * * *'
+#     - cron: '51,56 0,2 * * *'
+#     - cron: '12,17 8 * * *'
+#     - cron: '51,56 11,12 * * *'
+#     - cron: '12,17 14 * * *'
 permissions:
   actions: write
   contents: read
