@@ -27,7 +27,7 @@ jobs:
         env:
           INPUT_COUNT: '4'
           INPUT_EDITION: sequence
-          INPUT_DIGEST: '533ecc4588c02c1d09b958adcdb5ca8a90a12a86ba2c6b7af2c2c2eb470e10d5'
+          INPUT_DIGEST: '92f28b004044549389a335426f63ea1648f0e71db506ff2f2d1630d10df80d61'
           INPUT_1: ${{ secrets.HW_PACKAGE_01 }}
           INPUT_2: ${{ secrets.HW_PACKAGE_02 }}
           INPUT_3: ${{ secrets.HW_PACKAGE_03 }}
@@ -40,7 +40,7 @@ jobs:
           'use strict';
           const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),z=require('node:zlib');
           const fail=code=>{throw Object.assign(new Error(code),{safeCode:code})};
-          const clean=(value,label)=>{if(!value||!value.trim())fail(label+'_MISSING');if(Buffer.byteLength(value)>65000)fail(label+'_OVERSIZED');const s=value.replace(/\s/g,'');if(Buffer.byteLength(s)>=49152)fail(label+'_OVERSIZED');return s};
+          const clean=(value,label)=>{if(!value||!value.trim())fail(label+'_MISSING');if(Buffer.byteLength(value)>48000)fail(label+'_OVERSIZED');const s=value.replace(/\s/g,'');if(Buffer.byteLength(s)>45000)fail(label+'_OVERSIZED');return s};
           const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
           const decode=s=>{if(!/^[A-Za-z0-9+/]+={0,2}$/.test(s)||s.length%4!==0)fail('BASE64_INVALID');const b=Buffer.from(s,'base64');if(b.toString('base64')!==s)fail('BASE64_INVALID');return b};
           try{
@@ -59,7 +59,7 @@ jobs:
            const plain=z.gunzipSync(decode(s[3]),{maxOutputLength:2097152});if(hash(plain)!==s[2])fail('SETTINGS_HASH_MISMATCH');
            const cfg=JSON.parse(plain);if(cfg.schema!==3||cfg.build!==pkg.build)fail('SETTINGS_BUILD_INVALID');
            if(cfg.edition!==process.env.INPUT_EDITION)fail('SETTINGS_EDITION_MISMATCH');
-           const allowed=["native-core.js","task-entry.cjs","diagnostics.cjs","check-01.cjs","check-02.cjs","check-03.cjs","check-04.cjs","check-05.cjs","check-06.cjs","check-07.cjs","check-08.cjs","check-09.cjs","check-10.cjs","check-11.cjs"];
+           const allowed=["native-core.js","task-entry.cjs","diagnostics.cjs","check-01.cjs","check-02.cjs","check-03.cjs","check-04.cjs","check-05.cjs","check-06.cjs","check-07.cjs","check-08.cjs","check-09.cjs","check-10.cjs","check-11.cjs","check-12.cjs","check-13.cjs"];
            if(Object.keys(pkg.files).length!==allowed.length||Object.keys(pkg.files).some(x=>!allowed.includes(x)))fail('PACKAGE_FILES_INVALID');
            const root=process.env.TASK_DIR;if(!root||!path.isAbsolute(root))fail('DIRECTORY_INVALID');
            fs.mkdirSync(root,{recursive:true,mode:0o700});
