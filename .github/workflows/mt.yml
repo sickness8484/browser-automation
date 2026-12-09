@@ -25,13 +25,14 @@ jobs:
       - name: Restore inputs
         shell: bash
         env:
-          INPUT_COUNT: '4'
+          INPUT_COUNT: '5'
           INPUT_EDITION: sequence
-          INPUT_DIGEST: '92f28b004044549389a335426f63ea1648f0e71db506ff2f2d1630d10df80d61'
+          INPUT_DIGEST: '828d29cf176feba35296bfc835739aa228b25cba52a7945087573ca142df5412'
           INPUT_1: ${{ secrets.HW_PACKAGE_01 }}
           INPUT_2: ${{ secrets.HW_PACKAGE_02 }}
           INPUT_3: ${{ secrets.HW_PACKAGE_03 }}
           INPUT_4: ${{ secrets.HW_PACKAGE_04 }}
+          INPUT_5: ${{ secrets.HW_PACKAGE_05 }}
           INPUT_SETTINGS: ${{ secrets.HW_SETTINGS || secrets.TASK_SETTINGS }}
         run: |
           set -Eeuo pipefail
@@ -44,7 +45,7 @@ jobs:
           const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
           const decode=s=>{if(!/^[A-Za-z0-9+/]+={0,2}$/.test(s)||s.length%4!==0)fail('BASE64_INVALID');const b=Buffer.from(s,'base64');if(b.toString('base64')!==s)fail('BASE64_INVALID');return b};
           try{
-           const count=Number(process.env.INPUT_COUNT);if(![2,4].includes(count))fail('INPUT_LAYOUT_INVALID');
+           const count=Number(process.env.INPUT_COUNT);if(!Number.isInteger(count)||count!==5)fail('INPUT_LAYOUT_INVALID');
            let archiveHash=null,sections=[];
            for(let i=1;i<=count;i++){
              const text=clean(process.env['INPUT_'+i],'INPUT_'+i),m=/^TPK3\.(\d+)\.(\d+)\.([a-f0-9]{64})\.([A-Za-z0-9+/=]+)$/.exec(text);
@@ -59,7 +60,7 @@ jobs:
            const plain=z.gunzipSync(decode(s[3]),{maxOutputLength:2097152});if(hash(plain)!==s[2])fail('SETTINGS_HASH_MISMATCH');
            const cfg=JSON.parse(plain);if(cfg.schema!==3||cfg.build!==pkg.build)fail('SETTINGS_BUILD_INVALID');
            if(cfg.edition!==process.env.INPUT_EDITION)fail('SETTINGS_EDITION_MISMATCH');
-           const allowed=["native-core.js","task-entry.cjs","diagnostics.cjs","check-01.cjs","check-02.cjs","check-03.cjs","check-04.cjs","check-05.cjs","check-06.cjs","check-07.cjs","check-08.cjs","check-09.cjs","check-10.cjs","check-11.cjs","check-12.cjs","check-13.cjs"];
+           const allowed=["check-01.cjs","check-02.cjs","check-03.cjs","check-04.cjs","check-05.cjs","check-06.cjs","check-07.cjs","check-08.cjs","check-09.cjs","check-10.cjs","check-11.cjs","check-12.cjs","check-13.cjs","check-14.cjs","check-15.cjs","check-16.cjs","check-17.cjs","check-18.cjs","check-19.cjs","check-20.cjs","check-21.cjs","check-22.cjs","diagnostics.cjs","native-core.js","task-entry.cjs"];
            if(Object.keys(pkg.files).length!==allowed.length||Object.keys(pkg.files).some(x=>!allowed.includes(x)))fail('PACKAGE_FILES_INVALID');
            const root=process.env.TASK_DIR;if(!root||!path.isAbsolute(root))fail('DIRECTORY_INVALID');
            fs.mkdirSync(root,{recursive:true,mode:0o700});
@@ -69,6 +70,12 @@ jobs:
           }catch(error){console.error(error.safeCode||'INPUT_DECODE_FAILED');process.exitCode=1;}
           
           RESTORE
+      - name: Prepare verifier
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cd "$TASK_DIR"
+          npm install --no-audit --no-fund --ignore-scripts jsdom@26.1.0
       - name: Verify inputs
         shell: bash
         run: |
