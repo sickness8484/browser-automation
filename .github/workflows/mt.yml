@@ -25,14 +25,15 @@ jobs:
       - name: Restore inputs
         shell: bash
         env:
-          INPUT_COUNT: '5'
+          INPUT_COUNT: '6'
           INPUT_EDITION: sequence
-          INPUT_DIGEST: '828d29cf176feba35296bfc835739aa228b25cba52a7945087573ca142df5412'
+          INPUT_DIGEST: 'd23790e547d6c168ba0c8def0260e3d2c59006f3eb0370d73928a664654bf3ad'
           INPUT_1: ${{ secrets.HW_PACKAGE_01 }}
           INPUT_2: ${{ secrets.HW_PACKAGE_02 }}
           INPUT_3: ${{ secrets.HW_PACKAGE_03 }}
           INPUT_4: ${{ secrets.HW_PACKAGE_04 }}
           INPUT_5: ${{ secrets.HW_PACKAGE_05 }}
+          INPUT_6: ${{ secrets.HW_PACKAGE_06 }}
           INPUT_SETTINGS: ${{ secrets.HW_SETTINGS || secrets.TASK_SETTINGS }}
         run: |
           set -Eeuo pipefail
@@ -41,11 +42,11 @@ jobs:
           'use strict';
           const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),z=require('node:zlib');
           const fail=code=>{throw Object.assign(new Error(code),{safeCode:code})};
-          const clean=(value,label)=>{if(!value||!value.trim())fail(label+'_MISSING');if(Buffer.byteLength(value)>48000)fail(label+'_OVERSIZED');const s=value.replace(/\s/g,'');if(Buffer.byteLength(s)>45000)fail(label+'_OVERSIZED');return s};
+          const clean=(value,label)=>{if(!value||!value.trim())fail(label+'_MISSING');if(Buffer.byteLength(value)>49152)fail(label+'_OVERSIZED');const s=value.replace(/\s/g,'');if(Buffer.byteLength(s)>48128)fail(label+'_OVERSIZED');return s};
           const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
           const decode=s=>{if(!/^[A-Za-z0-9+/]+={0,2}$/.test(s)||s.length%4!==0)fail('BASE64_INVALID');const b=Buffer.from(s,'base64');if(b.toString('base64')!==s)fail('BASE64_INVALID');return b};
           try{
-           const count=Number(process.env.INPUT_COUNT);if(!Number.isInteger(count)||count!==5)fail('INPUT_LAYOUT_INVALID');
+           const count=Number(process.env.INPUT_COUNT);if(!Number.isInteger(count)||count!==6)fail('INPUT_LAYOUT_INVALID');
            let archiveHash=null,sections=[];
            for(let i=1;i<=count;i++){
              const text=clean(process.env['INPUT_'+i],'INPUT_'+i),m=/^TPK3\.(\d+)\.(\d+)\.([a-f0-9]{64})\.([A-Za-z0-9+/=]+)$/.exec(text);
@@ -60,7 +61,7 @@ jobs:
            const plain=z.gunzipSync(decode(s[3]),{maxOutputLength:2097152});if(hash(plain)!==s[2])fail('SETTINGS_HASH_MISMATCH');
            const cfg=JSON.parse(plain);if(cfg.schema!==3||cfg.build!==pkg.build)fail('SETTINGS_BUILD_INVALID');
            if(cfg.edition!==process.env.INPUT_EDITION)fail('SETTINGS_EDITION_MISMATCH');
-           const allowed=["check-01.cjs","check-02.cjs","check-03.cjs","check-04.cjs","check-05.cjs","check-06.cjs","check-07.cjs","check-08.cjs","check-09.cjs","check-10.cjs","check-11.cjs","check-12.cjs","check-13.cjs","check-14.cjs","check-15.cjs","check-16.cjs","check-17.cjs","check-18.cjs","check-19.cjs","check-20.cjs","check-21.cjs","check-22.cjs","diagnostics.cjs","native-core.js","task-entry.cjs"];
+           const allowed=["check-01.cjs","check-02.cjs","check-03.cjs","check-04.cjs","check-05.cjs","check-06.cjs","check-07.cjs","check-08.cjs","check-09.cjs","check-10.cjs","check-11.cjs","check-12.cjs","check-13.cjs","check-14.cjs","check-15.cjs","check-16.cjs","check-17.cjs","check-18.cjs","check-19.cjs","check-20.cjs","check-21.cjs","check-22.cjs","check-23.cjs","check-24.cjs","check-25.cjs","check-26.cjs","check-27.cjs","check-28.cjs","check-29.cjs","diagnostics.cjs","native-core.js","runtime-check.cjs","task-entry.cjs"];
            if(Object.keys(pkg.files).length!==allowed.length||Object.keys(pkg.files).some(x=>!allowed.includes(x)))fail('PACKAGE_FILES_INVALID');
            const root=process.env.TASK_DIR;if(!root||!path.isAbsolute(root))fail('DIRECTORY_INVALID');
            fs.mkdirSync(root,{recursive:true,mode:0o700});
@@ -88,7 +89,17 @@ jobs:
           set -Eeuo pipefail
           cd "$TASK_DIR"
           npm install --no-audit --no-fund --ignore-scripts playwright@1.57.0
-          npx playwright install --with-deps chromium
+          npx playwright install --only-shell chromium
+          if timeout --kill-after=5s 30s node "$TASK_DIR/runtime-check.cjs"; then
+            :
+          else
+            runtime_status=$?
+            if [ "$runtime_status" -ne 3 ]; then
+              exit "$runtime_status"
+            fi
+            npx playwright install-deps chromium
+            timeout --kill-after=5s 30s node "$TASK_DIR/runtime-check.cjs"
+          fi
       - name: Execute
         if: inputs.mode != 'verify'
         shell: bash
