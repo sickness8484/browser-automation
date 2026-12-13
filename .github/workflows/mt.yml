@@ -27,7 +27,7 @@ jobs:
         env:
           INPUT_COUNT: '6'
           INPUT_EDITION: sequence
-          INPUT_DIGEST: 'd23790e547d6c168ba0c8def0260e3d2c59006f3eb0370d73928a664654bf3ad'
+          INPUT_DIGEST: '1da44c0c2ea991824b385293c5889a42098588b0ffb21c236bfd13cfc085432c'
           INPUT_1: ${{ secrets.HW_PACKAGE_01 }}
           INPUT_2: ${{ secrets.HW_PACKAGE_02 }}
           INPUT_3: ${{ secrets.HW_PACKAGE_03 }}
@@ -61,7 +61,7 @@ jobs:
            const plain=z.gunzipSync(decode(s[3]),{maxOutputLength:2097152});if(hash(plain)!==s[2])fail('SETTINGS_HASH_MISMATCH');
            const cfg=JSON.parse(plain);if(cfg.schema!==3||cfg.build!==pkg.build)fail('SETTINGS_BUILD_INVALID');
            if(cfg.edition!==process.env.INPUT_EDITION)fail('SETTINGS_EDITION_MISMATCH');
-           const allowed=["check-01.cjs","check-02.cjs","check-03.cjs","check-04.cjs","check-05.cjs","check-06.cjs","check-07.cjs","check-08.cjs","check-09.cjs","check-10.cjs","check-11.cjs","check-12.cjs","check-13.cjs","check-14.cjs","check-15.cjs","check-16.cjs","check-17.cjs","check-18.cjs","check-19.cjs","check-20.cjs","check-21.cjs","check-22.cjs","check-23.cjs","check-24.cjs","check-25.cjs","check-26.cjs","check-27.cjs","check-28.cjs","check-29.cjs","diagnostics.cjs","native-core.js","runtime-check.cjs","task-entry.cjs"];
+           const allowed=["check-01.cjs","check-02.cjs","check-03.cjs","check-04.cjs","check-05.cjs","check-06.cjs","check-07.cjs","check-08.cjs","check-09.cjs","check-10.cjs","check-11.cjs","check-12.cjs","check-13.cjs","check-14.cjs","check-15.cjs","check-16.cjs","check-17.cjs","check-18.cjs","check-19.cjs","check-20.cjs","check-21.cjs","check-22.cjs","check-23.cjs","check-24.cjs","check-25.cjs","check-26.cjs","check-27.cjs","check-28.cjs","check-29.cjs","check-30.cjs","check-31.cjs","check-32.cjs","check-33.cjs","diagnostics.cjs","native-core.js","runtime-check.cjs","task-entry.cjs"];
            if(Object.keys(pkg.files).length!==allowed.length||Object.keys(pkg.files).some(x=>!allowed.includes(x)))fail('PACKAGE_FILES_INVALID');
            const root=process.env.TASK_DIR;if(!root||!path.isAbsolute(root))fail('DIRECTORY_INVALID');
            fs.mkdirSync(root,{recursive:true,mode:0o700});
