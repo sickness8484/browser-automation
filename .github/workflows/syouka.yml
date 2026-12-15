@@ -1,0 +1,54 @@
+name: Syouka
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: syouka
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Restore syouka.js
+        shell: bash
+        env:
+          BUNDLE: ${{ secrets.syouka_js }}
+        run: |
+          set -Eeuo pipefail
+          umask 077
+
+          [[ -n "$BUNDLE" ]] || {
+            echo "::error::Missing syouka_js"
+            exit 1
+          }
+
+          printf '%s' "$BUNDLE" > syouka.js
+
+          node --check syouka.js 2>/dev/null || {
+            echo "::error::Invalid JavaScript"
+            exit 1
+          }
+
+      - name: Install Chromium
+        run: |
+          npm init -y >/dev/null
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Run Syouka
+        run: node syouka.js
+
+      - name: Cleanup
+        if: always()
+        run: rm -f syouka.js
