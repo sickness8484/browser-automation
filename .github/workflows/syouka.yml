@@ -16,7 +16,11 @@ jobs:
     timeout-minutes: 300
 
     steps:
-      - uses: actions/setup-node@v4
+      - name: Set deadline
+        run: echo "SYOUKA_END=$(( ($(date +%s) + 297*60) * 1000 ))" >> "$GITHUB_ENV"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
         with:
           node-version: '22'
 
@@ -35,19 +39,44 @@ jobs:
 
           printf '%s' "$BUNDLE" > syouka.js
 
+          grep -q 'Syouka v15' syouka.js || {
+            echo "::error::Update syouka_js to v15"
+            exit 1
+          }
+
           node --check syouka.js 2>/dev/null || {
             echo "::error::Invalid JavaScript"
             exit 1
           }
 
       - name: Install Chromium
+        shell: bash
         run: |
+          set -Eeuo pipefail
+
           npm init -y >/dev/null
           npm install --no-save playwright
           npx playwright install --with-deps chromium
 
       - name: Run Syouka
-        run: node syouka.js
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          echo "[Task] Starting Syouka v15"
+
+          node syouka.js
+
+          echo "[Task] Completed"
+
+      - name: Save progress
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: syouka-results-${{ github.run_id }}-${{ github.run_attempt }}
+          path: syouka-results.json
+          retention-days: 7
+          if-no-files-found: warn
 
       - name: Cleanup
         if: always()
